@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+import { baseUrl } from '../config';
 
 const EVENT_BADGES = {
   created: { label: 'Skapad',     bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' },
@@ -111,7 +110,7 @@ export default function LogsPage() {
   const [expanded, setExpanded] = useState(new Set());
 
   useEffect(() => {
-    axios.get(`${API_BASE}/api/session-logs`)
+    axios.get(`${baseUrl}/api/session-logs`)
       .then(res => setLogs(res.data))
       .catch(() => setError('Kunde inte ladda loggar.'))
       .finally(() => setLoading(false));
