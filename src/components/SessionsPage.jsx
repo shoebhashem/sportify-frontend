@@ -71,34 +71,49 @@ const SessionsPage = () => {
         ) : (
           <div className="space-y-4">
             {sessions.map((session) => (
-              <Card
+              <div
                 key={session._id}
-                className="p-4 cursor-pointer hover:shadow-lg transition-shadow"
-                onClick={() => handleSessionClick(session)}
+                className={session.isVm
+                  ? "p-[2px] rounded-xl bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-500 shadow-lg shadow-amber-300/50"
+                  : ""}
               >
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h3 className="text-xl font-semibold mb-2">{session.name}</h3>
-                    <div className="flex gap-4 text-sm text-gray-600">
-                      <div className="flex items-center gap-1">
-                        <Users className="w-4 h-4" />
-                        <span>{session.totalAttendees} attendees</span>
+                <div
+                  className={`p-4 rounded-xl cursor-pointer transition-shadow ${
+                    session.isVm
+                      ? "bg-gradient-to-br from-amber-50 to-white hover:from-amber-100/80 hover:to-amber-50/50"
+                      : "bg-white shadow-md hover:shadow-lg"
+                  }`}
+                  onClick={() => handleSessionClick(session)}
+                >
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <h3 className="text-xl font-semibold">{session.name}</h3>
+                        {session.isVm && (
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-yellow-900">VM</span>
+                        )}
                       </div>
-                      {session.numberOfTeams > 0 && (
+                      <div className="flex gap-4 text-sm text-gray-600">
                         <div className="flex items-center gap-1">
-                          <Trophy className="w-4 h-4" />
-                          <span>{session.numberOfTeams} teams</span>
+                          <Users className="w-4 h-4" />
+                          <span>{session.totalAttendees} attendees</span>
                         </div>
-                      )}
+                        {session.numberOfTeams > 0 && (
+                          <div className="flex items-center gap-1">
+                            <Trophy className="w-4 h-4" />
+                            <span>{session.numberOfTeams} teams</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-gray-500">
+                        {new Date(session.date).toLocaleDateString()}
+                      </p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm text-gray-500">
-                      {new Date(session.date).toLocaleDateString()}
-                    </p>
-                  </div>
                 </div>
-              </Card>
+              </div>
             ))}
           </div>
         )}
@@ -110,7 +125,12 @@ const SessionsPage = () => {
           <div className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
-              <h2 className="text-2xl font-bold">Session: {selectedSession.name}</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-2xl font-bold">Session: {selectedSession.name}</h2>
+                {selectedSession.isVm && (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-yellow-900">VM</span>
+                )}
+              </div>
               <button
                 onClick={handleCloseSession}
                 className="text-gray-500 hover:text-gray-700"
@@ -120,6 +140,17 @@ const SessionsPage = () => {
             </div>
 
             <div className="p-6 space-y-6">
+              {/* VM Occasion notice */}
+              {selectedSession.isVm && (
+                <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-amber-50 border border-yellow-300">
+                  <span className="text-lg">⭐</span>
+                  <div>
+                    <p className="font-semibold text-yellow-900 text-sm">VM Occasion</p>
+                    <p className="text-xs text-yellow-800">CL winners earned 5 points in this session instead of the usual 2.</p>
+                  </div>
+                </div>
+              )}
+
               {/* Attendees */}
               <div>
                 <h3 className="text-lg font-semibold mb-3">Attendees ({selectedSession.totalAttendees})</h3>

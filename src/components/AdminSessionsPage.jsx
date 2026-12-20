@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { Link } from "react-router-dom";
 import { backendUrl } from "../config";
 import SessionDetailModal from "./SessionDetailModal";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
-import { Calendar, Users, Trophy, Trash2, Edit2 } from "lucide-react";
+import { Calendar, Users, Trophy, Trash2, Edit2, ArrowLeft } from "lucide-react";
 
 const AdminSessionsPage = ({ players }) => {
   const [sessions, setSessions] = useState([]);
@@ -31,12 +32,11 @@ const AdminSessionsPage = ({ players }) => {
     fetchSessions();
   }, []);
 
-  // Create new session
+  // Create new session and immediately open it in edit mode
   const handleCreateSession = async () => {
     try {
       const response = await axios.post(`${backendUrl.replace('/players', '/sessions')}`);
-      setSessions([response.data, ...sessions]); // Add to top of list
-      // Auto-open the new session
+      setSessions([response.data, ...sessions]);
       setSelectedSession(response.data);
       setIsEditMode(false);
       setShowModal(true);
@@ -46,20 +46,25 @@ const AdminSessionsPage = ({ players }) => {
     }
   };
 
-  // Open session for viewing/editing
-  const handleSessionClick = (session) => {
-    console.log("Session clicked:", session.name);
-    setSelectedSession(session);
-    setIsEditMode(false);
+  // Always fetch fresh session data before opening — avoids stale state issues
+  const fetchAndOpen = async (session, editMode) => {
+    try {
+      const response = await axios.get(`${backendUrl.replace('/players', '/sessions')}/${session._id}`);
+      setSelectedSession(response.data);
+    } catch {
+      setSelectedSession(session); // fall back to cached if fetch fails
+    }
+    setIsEditMode(editMode);
     setShowModal(true);
   };
 
-  // Edit session
-  const handleEditSession = (session) => {
-    console.log("Edit button clicked:", session.name);
-    setSelectedSession(session);
-    setIsEditMode(true);
-    setShowModal(true);
+  const handleSessionClick = (session) => fetchAndOpen(session, false);
+  const handleEditSession = (session) => fetchAndOpen(session, true);
+
+  // Keep selectedSession in sync after partial saves inside the modal
+  const handleSessionUpdate = (updatedSession) => {
+    setSelectedSession(updatedSession);
+    setSessions(prev => prev.map(s => s._id === updatedSession._id ? updatedSession : s));
   };
 
   // Close modal and refresh sessions
@@ -106,6 +111,12 @@ const AdminSessionsPage = ({ players }) => {
 
   return (
     <div>
+      {/* Back to home */}
+      <Link to="/" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 mb-4 transition-colors">
+        <ArrowLeft className="w-4 h-4" />
+        Hem
+      </Link>
+
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <div>
@@ -127,14 +138,22 @@ const AdminSessionsPage = ({ players }) => {
       ) : (
         <div className="space-y-3">
           {sessions.map((session) => (
-            <Card
+            <div
               key={session._id}
-              className="p-4 cursor-pointer hover:shadow-lg transition-shadow"
+              className={session.isVm ? "p-[2px] rounded-xl bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-500 shadow-lg shadow-amber-300/50" : ""}
+            >
+            <div
+              className={`p-4 rounded-xl cursor-pointer transition-shadow ${session.isVm ? "bg-gradient-to-br from-amber-50 to-white hover:from-amber-100/80 hover:to-amber-50/50" : "bg-white shadow-md hover:shadow-lg"}`}
               onClick={() => handleSessionClick(session)}
             >
               <div className="flex justify-between items-center">
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold mb-1">{session.name}</h3>
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="text-lg font-semibold">{session.name}</h3>
+                    {session.isVm && (
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-yellow-900">VM</span>
+                    )}
+                  </div>
                   <div className="flex gap-4 text-sm text-gray-600">
                     <div className="flex items-center gap-1">
                       <Users className="w-4 h-4" />
@@ -173,7 +192,8 @@ const AdminSessionsPage = ({ players }) => {
                   </button>
                 </div>
               </div>
-            </Card>
+            </div>
+            </div>
           ))}
         </div>
       )}
@@ -212,6 +232,7 @@ const AdminSessionsPage = ({ players }) => {
           players={players}
           isEditMode={isEditMode}
           onClose={handleCloseModal}
+          onSessionUpdate={handleSessionUpdate}
         />
       )}
     </div>

@@ -7,8 +7,6 @@ const PlayerForm = ({ players, setPlayers, editPlayer, setEditPlayer }) => {
   const [nationality, setNationality] = useState("");
   const [favoriteClub, setFavoriteClub] = useState("");
   const [birthDate, setBirthDate] = useState("");
-  const [clWins, setclWins] = useState("");
-  const [ulWins, setulWins] = useState("");
   const [admin, setAdmin] = useState(false);
   const [description, setDescription] = useState("");
   const [showDescriptionModal, setShowDescriptionModal] = useState(false);
@@ -23,8 +21,6 @@ const PlayerForm = ({ players, setPlayers, editPlayer, setEditPlayer }) => {
       setNationality(editPlayer.nationality);
       setFavoriteClub(editPlayer.favoriteClub);
       setBirthDate(editPlayer.birthDate ? editPlayer.birthDate.slice(0, 10) : "");
-      setclWins(editPlayer.clWins);
-      setulWins(editPlayer.ulWins);
       setAdmin(editPlayer.admin || false);
       setDescription(editPlayer.description || "");
       setProfilePictureUrl(editPlayer.profilePictureUrl);
@@ -34,14 +30,6 @@ const PlayerForm = ({ players, setPlayers, editPlayer, setEditPlayer }) => {
   // Check if all required fields are filled
   const isFormValid = name;
 
-  // Number inputs hold "" until touched; coerce blank/invalid values to 0
-  // instead of letting an empty string reach the API (Mongoose casts "" to
-  // null for Number fields, which later breaks $inc when awarding wins).
-  const toWinCount = (value) => {
-    const n = Number(value);
-    return value === "" || value === undefined || value === null || Number.isNaN(n) ? 0 : n;
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     const newPlayer = {
@@ -49,8 +37,6 @@ const PlayerForm = ({ players, setPlayers, editPlayer, setEditPlayer }) => {
       nationality,
       favoriteClub,
       birthDate,
-      clWins: toWinCount(clWins),
-      ulWins: toWinCount(ulWins),
       admin,
       description,
       profilePictureUrl,
@@ -86,8 +72,6 @@ const PlayerForm = ({ players, setPlayers, editPlayer, setEditPlayer }) => {
         setNationality("");
         setFavoriteClub("");
         setBirthDate("");
-        setclWins(0);
-        setulWins(0);
         setAdmin(false);
         setDescription("");
         setProfilePictureUrl("");
@@ -125,8 +109,6 @@ const PlayerForm = ({ players, setPlayers, editPlayer, setEditPlayer }) => {
         setNationality("");
         setFavoriteClub("");
         setBirthDate("");
-        setclWins(0);
-        setulWins(0);
         setAdmin(false);
         setDescription("");
         setProfilePictureUrl("");
@@ -187,28 +169,6 @@ const PlayerForm = ({ players, setPlayers, editPlayer, setEditPlayer }) => {
         />
       </div>
 
-      <div>
-        <label htmlFor="clWins" className="block">Number of CL wins</label>
-        <input
-          type="number"
-          id="clWins"
-          value={clWins}
-          onChange={(e) => setclWins(e.target.value)}
-          className="w-full p-2 border rounded"
-        />
-      </div>
-
-      <div>
-        <label htmlFor="ulWins" className="block">Number of EL wins</label>
-        <input
-          type="number"
-          id="ulWins"
-          value={ulWins}
-          onChange={(e) => setulWins(e.target.value)}
-          className="w-full p-2 border rounded"
-        />
-      </div>
-      
       <div>
         <label htmlFor="admin" className="flex items-center space-x-2">
           <input

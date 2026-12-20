@@ -5,14 +5,19 @@ import { Button } from "./ui/Button";
 import { X, UserPlus, Shuffle, AlertCircle } from "lucide-react";
 import WinsDeltaModal from "./WinsDeltaModal";
 
-const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
+const SessionDetailModal = ({ session, players, isEditMode, onClose, onSessionUpdate }) => {
   const [selectedPlayers, setSelectedPlayers] = useState([]);
   const [guestName, setGuestName] = useState("");
   const [guests, setGuests] = useState([]);
   const [numberOfTeams, setNumberOfTeams] = useState(2);
   const [generatedTeams, setGeneratedTeams] = useState([]);
   const [loading, setLoading] = useState(false);
-  
+
+  // Editable session date/name
+  const [sessionDate, setSessionDate] = useState("");
+  const [sessionName, setSessionName] = useState("");
+  const [isVm, setIsVm] = useState(false);
+
   // Edit mode specific states
   const [attendanceSaved, setAttendanceSaved] = useState(false);
   const [clWinPlayers, setClWinPlayers] = useState([]);
@@ -21,22 +26,36 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
   const [showDeltaConfirmation, setShowDeltaConfirmation] = useState(false);
   const [editError, setEditError] = useState("");
 
-  // Initialize with existing session data
+  // Sync all modal state from the session prop — runs whenever session or isEditMode changes.
+  // Always loads wins so CL/EL checkboxes reflect the latest DB state in both view and edit mode.
   useEffect(() => {
     if (session) {
       setSelectedPlayers(session.participants.map(p => p.playerId));
       setGuests(session.guestPlayers || []);
       setGeneratedTeams(session.teams || []);
       if (session.numberOfTeams) setNumberOfTeams(session.numberOfTeams);
-      
-      // In edit mode, also load win reports
-      if (isEditMode) {
-        setClWinPlayers(session.clWinReports ? session.clWinReports.map(w => w.playerId) : []);
-        setUlWinPlayers(session.ulWinReports ? session.ulWinReports.map(w => w.playerId) : []);
-        setAttendanceSaved(true); // Treat as already saved in edit mode
+      const dateStr = session.date ? new Date(session.date).toISOString().split('T')[0] : '';
+      setSessionDate(dateStr);
+      setSessionName(session.name || dateStr);
+      setIsVm(session.isVm || false);
+
+      // Always sync win selections from the DB — not just in edit mode
+      setClWinPlayers(session.clWinReports ? session.clWinReports.map(w => w.playerId) : []);
+      setUlWinPlayers(session.ulWinReports ? session.ulWinReports.map(w => w.playerId) : []);
+
+      // Show CL/EL sections immediately for existing sessions (have participants) or in edit mode
+      if (session.participants.length > 0 || isEditMode) {
+        setAttendanceSaved(true);
       }
     }
   }, [session, isEditMode]);
+
+  // When admin picks a new date, update both sessionDate and sessionName together
+  const handleDateChange = (e) => {
+    setSessionDate(e.target.value);
+    setSessionName(e.target.value);
+  };
+
 
   // Sort players alphabetically
   const sortedPlayers = [...players].sort((a, b) => a.name.localeCompare(b.name));
@@ -115,7 +134,13 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
         }
       );
 
-      setDelta(response.data);
+      const previousDate = session.date ? new Date(session.date).toISOString().split('T')[0] : '';
+      const enrichedDelta = {
+        ...response.data,
+        nameChanged: sessionName !== session.name ? { from: session.name, to: sessionName } : null,
+        dateChanged: sessionDate !== previousDate ? { from: previousDate, to: sessionDate } : null,
+      };
+      setDelta(enrichedDelta);
       setShowDeltaConfirmation(true);
     } catch (error) {
       console.error("Error calculating changes:", error);
@@ -145,9 +170,12 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
         playerName: players.find(p => p._id === playerId)?.name || "Unknown"
       }));
 
-      await axios.patch(
+      const saveAllResponse = await axios.patch(
         `${backendUrl.replace('/players', '/sessions')}/${session._id}`,
         {
+          name: sessionName,
+          date: sessionDate,
+          isVm,
           participants: participantData,
           guestPlayers: guests,
           clWinReports: clWinData,
@@ -155,6 +183,7 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
         }
       );
 
+      if (onSessionUpdate) onSessionUpdate(saveAllResponse.data);
       alert("Session updated successfully!");
       setShowDeltaConfirmation(false);
       onClose();
@@ -192,9 +221,12 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
       
       const existingElWins = currentSession.data.ulWinReports || [];
 
-      await axios.patch(
+      const clResponse = await axios.patch(
         `${backendUrl.replace('/players', '/sessions')}/${session._id}`,
         {
+          name: sessionName,
+          date: sessionDate,
+          isVm,
           participants: participantData,
           guestPlayers: guests,
           clWinReports: clWinData,
@@ -202,6 +234,7 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
         }
       );
 
+      if (onSessionUpdate) onSessionUpdate(clResponse.data);
       alert("CL wins saved successfully!");
       // Don't clear selection - keep them visible!
     } catch (error) {
@@ -234,9 +267,12 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
       
       const existingClWins = currentSession.data.clWinReports || [];
 
-      await axios.patch(
+      const elResponse = await axios.patch(
         `${backendUrl.replace('/players', '/sessions')}/${session._id}`,
         {
+          name: sessionName,
+          date: sessionDate,
+          isVm,
           participants: participantData,
           guestPlayers: guests,
           clWinReports: existingClWins,  // PRESERVE existing CL wins!
@@ -244,6 +280,7 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
         }
       );
 
+      if (onSessionUpdate) onSessionUpdate(elResponse.data);
       alert("EL wins saved successfully!");
       // Don't clear selection - keep them visible!
     } catch (error) {
@@ -266,16 +303,19 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
         };
       });
 
-      await axios.patch(
+      const attendanceResponse = await axios.patch(
         `${backendUrl.replace('/players', '/sessions')}/${session._id}`,
-        { 
-          participants, 
+        {
+          name: sessionName,
+          date: sessionDate,
+          isVm,
+          participants,
           guestPlayers: guests,
-          clWinReports: [],
-          ulWinReports: []
+          // clWinReports/ulWinReports intentionally omitted — backend preserves existing wins
         }
       );
 
+      if (onSessionUpdate) onSessionUpdate(attendanceResponse.data);
       setAttendanceSaved(true);
     } catch (error) {
       console.error("Error saving attendance:", error);
@@ -315,8 +355,22 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
         {/* Header */}
         <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
           <div>
-            <h2 className="text-2xl font-bold">Session: {session.name}</h2>
-            {isEditMode && <p className="text-sm text-blue-600">Edit Mode</p>}
+            <div className="flex items-center gap-2">
+              <h2 className="text-2xl font-bold">Session: {sessionName || session.name}</h2>
+              {isVm && (
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-yellow-900">VM</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-1">
+              {isEditMode && <p className="text-sm text-blue-600">Edit Mode ·</p>}
+              <label className="text-sm text-gray-600">Date:</label>
+              <input
+                type="date"
+                value={sessionDate}
+                onChange={handleDateChange}
+                className="text-sm border rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-400"
+              />
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -335,6 +389,32 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
             </div>
           )}
 
+          {/* VM Occasion toggle — locked once CL wins have been saved */}
+          {(() => {
+            const hasExistingClWins = session.clWinReports && session.clWinReports.length > 0;
+            return (
+              <div className={`rounded-lg border p-4 ${isVm ? 'border-yellow-300 bg-amber-50' : 'border-gray-200 bg-gray-50'}`}>
+                <label className={`flex items-start gap-3 ${hasExistingClWins ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                  <input
+                    type="checkbox"
+                    checked={isVm}
+                    onChange={(e) => !hasExistingClWins && setIsVm(e.target.checked)}
+                    disabled={hasExistingClWins}
+                    className="mt-0.5 w-4 h-4 text-yellow-500 border-gray-300 rounded focus:ring-yellow-400"
+                  />
+                  <span>
+                    <span className="font-medium text-gray-800">VM Occasion</span>
+                    <span className="block text-xs text-gray-500 mt-0.5">
+                      {hasExistingClWins
+                        ? 'Locked — CL wins already reported. Delete and recreate to change.'
+                        : 'CL winners receive 5 points instead of 2. Can be changed until CL wins are saved.'}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            );
+          })()}
+
           {/* PHASE 1: Mark Attendance */}
           <div>
             <h3 className="text-lg font-semibold mb-3">Mark Attendance</h3>
@@ -349,7 +429,6 @@ const SessionDetailModal = ({ session, players, isEditMode, onClose }) => {
                     checked={selectedPlayers.includes(player._id)}
                     onChange={() => handlePlayerToggle(player._id)}
                     className="w-4 h-4"
-                    disabled={isEditMode && attendanceSaved && selectedPlayers.length === 0}
                   />
                   <span>{player.name}</span>
                 </label>

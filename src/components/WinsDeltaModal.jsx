@@ -14,7 +14,9 @@ const WinsDeltaModal = ({ delta, players, onConfirm, onCancel }) => {
     (delta.clWinChanges?.added?.length || 0) +
     (delta.clWinChanges?.removed?.length || 0) +
     (delta.ulWinChanges?.added?.length || 0) +
-    (delta.ulWinChanges?.removed?.length || 0) > 0;
+    (delta.ulWinChanges?.removed?.length || 0) > 0 ||
+    !!delta.nameChanged ||
+    !!delta.dateChanged;
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -30,6 +32,25 @@ const WinsDeltaModal = ({ delta, players, onConfirm, onCancel }) => {
           </div>
         ) : (
           <>
+            {/* Session details changes */}
+            {(delta.nameChanged || delta.dateChanged) && (
+              <div className="mb-5 pb-4 border-b">
+                <h4 className="font-semibold text-gray-800 mb-2">📅 Session Details:</h4>
+                {delta.nameChanged && (
+                  <p className="text-sm text-gray-700 mb-1">
+                    Name: <span className="text-red-600 line-through mr-1">{delta.nameChanged.from}</span>
+                    → <span className="text-green-600 ml-1">{delta.nameChanged.to}</span>
+                  </p>
+                )}
+                {delta.dateChanged && (
+                  <p className="text-sm text-gray-700">
+                    Date: <span className="text-red-600 line-through mr-1">{delta.dateChanged.from}</span>
+                    → <span className="text-green-600 ml-1">{delta.dateChanged.to}</span>
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Attendance Changes */}
             {(delta.attendanceChanges?.added?.length > 0 ||
               delta.attendanceChanges?.removed?.length > 0) && (

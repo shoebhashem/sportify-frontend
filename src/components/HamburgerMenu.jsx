@@ -42,13 +42,6 @@ const HamburgerMenu = () => {
             Sessions
           </Link>
           <Link
-            to="/history"
-            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition"
-            onClick={() => setIsOpen(false)}
-          >
-            Logs 
-          </Link>
-          <Link
             to="/admin-login"
             className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition"
             onClick={() => setIsOpen(false)}
@@ -61,6 +54,20 @@ const HamburgerMenu = () => {
             onClick={() => setIsOpen(false)}
           >
             Past Seasons
+          </Link>
+          <Link
+            to="/rules"
+            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition"
+            onClick={() => setIsOpen(false)}
+          >
+            Regler
+          </Link>
+          <Link
+            to="/logs"
+            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition"
+            onClick={() => setIsOpen(false)}
+          >
+            Loggar
           </Link>
           <Link
             to="/about"
